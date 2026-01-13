@@ -1,0 +1,589 @@
+openapi: 3.1.0
+
+info:
+  title: Todo API
+  description: |
+    Phase 2 Todo Web Application REST API
+
+    This API provides task management functionality including:
+    - Create, read, update, and delete tasks
+    - Mark tasks as complete or incomplete
+    - Filter tasks by completion status
+
+    **Phase 2 Scope**: Single-user system (no authentication)
+    **API Version**: v1
+    **Base URL**: /api/v1
+  version: 1.0.0
+  contact:
+    name: Todo App Team
+    email: support@example.com
+
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Development server
+  - url: http://localhost:3000/api/v1
+    description: Frontend dev proxy
+
+tags:
+  - name: tasks
+    description: Task management operations
+
+paths:
+  /tasks:
+    get:
+      tags:
+        - tasks
+      summary: List all tasks
+      description: |
+        Retrieve all tasks, optionally filtered by completion status.
+        Tasks are ordered by creation date (newest first) by default.
+
+        **User Story**: US1 - Create and View Tasks, US5 - Filter Tasks by Status
+      operationId: listTasks
+      parameters:
+        - name: completed
+          in: query
+          description: Filter tasks by completion status
+          required: false
+          schema:
+            type: boolean
+            example: false
+      responses:
+        '200':
+          description: List of tasks retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskListResponse'
+              examples:
+                all_tasks:
+                  summary: All tasks (no filter)
+                  value:
+                    tasks:
+                      - id: 1
+                        title: "Buy groceries"
+                        description: "Milk, eggs, bread"
+                        completed: false
+                        created_at: "2026-01-06T12:00:00Z"
+                        updated_at: "2026-01-06T12:00:00Z"
+                      - id: 2
+                        title: "Write report"
+                        description: null
+                        completed: true
+                        created_at: "2026-01-05T10:30:00Z"
+                        updated_at: "2026-01-06T09:15:00Z"
+                    total: 2
+                incomplete_only:
+                  summary: Incomplete tasks only
+                  value:
+                    tasks:
+                      - id: 1
+                        title: "Buy groceries"
+                        description: "Milk, eggs, bread"
+                        completed: false
+                        created_at: "2026-01-06T12:00:00Z"
+                        updated_at: "2026-01-06T12:00:00Z"
+                    total: 1
+                empty_list:
+                  summary: No tasks found
+                  value:
+                    tasks: []
+                    total: 0
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: "SERVER_ERROR"
+                  message: "An unexpected error occurred"
+                  details: {}
+
+    post:
+      tags:
+        - tasks
+      summary: Create a new task
+      description: |
+        Create a new task with title and optional description.
+        The task will be created with completed=false by default.
+
+        **User Story**: US1 - Create and View Tasks
+      operationId: createTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskCreate'
+            examples:
+              with_description:
+                summary: Task with description
+                value:
+                  title: "Buy groceries"
+                  description: "Milk, eggs, bread"
+              without_description:
+                summary: Task without description
+                value:
+                  title: "Quick task"
+      responses:
+        '201':
+          description: Task created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+              example:
+                id: 1
+                title: "Buy groceries"
+                description: "Milk, eggs, bread"
+                completed: false
+                created_at: "2026-01-06T12:00:00Z"
+                updated_at: "2026-01-06T12:00:00Z"
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                empty_title:
+                  summary: Empty title
+                  value:
+                    error:
+                      code: "VALIDATION_ERROR"
+                      message: "Title cannot be empty or whitespace"
+                      details:
+                        field: "title"
+                title_too_long:
+                  summary: Title exceeds max length
+                  value:
+                    error:
+                      code: "VALIDATION_ERROR"
+                      message: "Title must be at most 500 characters"
+                      details:
+                        field: "title"
+                        max_length: 500
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /tasks/{id}:
+    get:
+      tags:
+        - tasks
+      summary: Get a single task by ID
+      description: |
+        Retrieve a specific task by its unique identifier.
+
+        **User Story**: US1 - Create and View Tasks
+      operationId: getTask
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Task ID
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: Task retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+              example:
+                id: 1
+                title: "Buy groceries"
+                description: "Milk, eggs, bread"
+                completed: false
+                created_at: "2026-01-06T12:00:00Z"
+                updated_at: "2026-01-06T12:00:00Z"
+        '404':
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: "NOT_FOUND"
+                  message: "Task with ID 999 not found"
+                  details:
+                    task_id: 999
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    put:
+      tags:
+        - tasks
+      summary: Update a task
+      description: |
+        Update an existing task's title, description, or completion status.
+        Supports partial updates (only provided fields will be updated).
+        The updated_at timestamp will be automatically updated.
+
+        **User Story**: US2 - Update Task Details
+      operationId: updateTask
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Task ID
+          schema:
+            type: integer
+            example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskUpdate'
+            examples:
+              update_title:
+                summary: Update title only
+                value:
+                  title: "Buy groceries (updated)"
+              update_description:
+                summary: Update description only
+                value:
+                  description: "Milk, eggs, bread, cheese"
+              update_multiple:
+                summary: Update multiple fields
+                value:
+                  title: "Buy groceries"
+                  description: "Milk, eggs, bread, cheese"
+                  completed: true
+      responses:
+        '200':
+          description: Task updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+              example:
+                id: 1
+                title: "Buy groceries (updated)"
+                description: "Milk, eggs, bread"
+                completed: false
+                created_at: "2026-01-06T12:00:00Z"
+                updated_at: "2026-01-06T13:30:00Z"
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: "VALIDATION_ERROR"
+                  message: "Title cannot be empty or whitespace"
+                  details:
+                    field: "title"
+        '404':
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: "NOT_FOUND"
+                  message: "Task with ID 999 not found"
+                  details:
+                    task_id: 999
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      tags:
+        - tasks
+      summary: Delete a task
+      description: |
+        Permanently delete a task by its ID.
+        This is a hard delete (task is removed from database).
+
+        **User Story**: US4 - Delete Tasks
+      operationId: deleteTask
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Task ID
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: Task deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Task deleted successfully"
+                  task_id:
+                    type: integer
+                    example: 1
+        '404':
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: "NOT_FOUND"
+                  message: "Task with ID 999 not found"
+                  details:
+                    task_id: 999
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /tasks/{id}/complete:
+    patch:
+      tags:
+        - tasks
+      summary: Mark task as complete
+      description: |
+        Set the task's completed status to true.
+        The updated_at timestamp will be automatically updated.
+
+        **User Story**: US3 - Mark Tasks Complete/Incomplete
+      operationId: markTaskComplete
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Task ID
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: Task marked as complete
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+              example:
+                id: 1
+                title: "Buy groceries"
+                description: "Milk, eggs, bread"
+                completed: true
+                created_at: "2026-01-06T12:00:00Z"
+                updated_at: "2026-01-06T14:00:00Z"
+        '404':
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: "NOT_FOUND"
+                  message: "Task with ID 999 not found"
+                  details:
+                    task_id: 999
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /tasks/{id}/incomplete:
+    patch:
+      tags:
+        - tasks
+      summary: Mark task as incomplete
+      description: |
+        Set the task's completed status to false.
+        The updated_at timestamp will be automatically updated.
+
+        **User Story**: US3 - Mark Tasks Complete/Incomplete
+      operationId: markTaskIncomplete
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Task ID
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: Task marked as incomplete
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+              example:
+                id: 1
+                title: "Buy groceries"
+                description: "Milk, eggs, bread"
+                completed: false
+                created_at: "2026-01-06T12:00:00Z"
+                updated_at: "2026-01-06T15:00:00Z"
+        '404':
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: "NOT_FOUND"
+                  message: "Task with ID 999 not found"
+                  details:
+                    task_id: 999
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    TaskCreate:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Task title (required, max 500 characters)
+          example: "Buy groceries"
+        description:
+          type: string
+          maxLength: 5000
+          nullable: true
+          description: Task description (optional, max 5000 characters)
+          example: "Milk, eggs, bread"
+
+    TaskUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 500
+          nullable: true
+          description: Task title (optional for updates)
+          example: "Buy groceries (updated)"
+        description:
+          type: string
+          maxLength: 5000
+          nullable: true
+          description: Task description (optional for updates)
+          example: "Milk, eggs, bread, cheese"
+        completed:
+          type: boolean
+          nullable: true
+          description: Task completion status (optional for updates)
+          example: true
+
+    TaskResponse:
+      type: object
+      required:
+        - id
+        - title
+        - completed
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+          description: Unique task identifier
+          example: 1
+        title:
+          type: string
+          description: Task title
+          example: "Buy groceries"
+        description:
+          type: string
+          nullable: true
+          description: Task description
+          example: "Milk, eggs, bread"
+        completed:
+          type: boolean
+          description: Task completion status
+          example: false
+        created_at:
+          type: string
+          format: date-time
+          description: Timestamp when task was created
+          example: "2026-01-06T12:00:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          description: Timestamp when task was last updated
+          example: "2026-01-06T12:00:00Z"
+
+    TaskListResponse:
+      type: object
+      required:
+        - tasks
+        - total
+      properties:
+        tasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskResponse'
+          description: List of tasks
+        total:
+          type: integer
+          description: Total number of tasks in result
+          example: 2
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+              enum:
+                - VALIDATION_ERROR
+                - NOT_FOUND
+                - SERVER_ERROR
+              description: Error code for programmatic handling
+              example: "VALIDATION_ERROR"
+            message:
+              type: string
+              description: Human-readable error message
+              example: "Title cannot be empty or whitespace"
+            details:
+              type: object
+              additionalProperties: true
+              description: Additional error context (field names, values, etc.)
+              example:
+                field: "title"

@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -m venv:*)",
+      "Bash(curl -X PATCH \"http://localhost:8005/api/v1/tasks/1/complete\" -H \"Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjYmRiNWU5ZC0wNmRiLTQxOWYtYTk1YS0yZGFjMTRhYmRkN2IiLCJleHAiOjE3Njc5OTU1NDJ9.056t3EDEU5qJh3zBu_r8NJyXVlCCZIaUvifBy9fB8fw\")",
+      "Bash(python -c \"from src.main import app; print\\(''App imported successfully''\\)\")"
+    ]
+  }
+}
